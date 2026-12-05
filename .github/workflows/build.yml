@@ -107,7 +107,8 @@ jobs:
           cat > app/src/main/AndroidManifest.xml <<'EOF_APP_SRC_MAIN_ANDROIDMANIFEST_XML'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-
+              <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+              <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
               <uses-permission android:name="android.permission.INTERNET" />
               <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -116,6 +117,7 @@ jobs:
                   android:icon="@mipmap/ic_launcher"
                   android:roundIcon="@mipmap/ic_launcher"
                   android:allowBackup="false"
+                  android:requestLegacyExternalStorage="true"
                   android:usesCleartextTraffic="false"
                   android:enableOnBackInvokedCallback="true"
                   android:theme="@android:style/Theme.Material.Light.NoActionBar">
@@ -152,7 +154,7 @@ jobs:
           <!DOCTYPE html>
           <html lang="ru">
           <head>
-          <script>/* app-engine 1.0.2 */window.APP_CONFIG={"name": "Реестр", "lang": "ru", "tagline": "Ваши папки как доска: всё новое во «Входящих», перенос в один жест, ничего не теряется.", "data": ["Файлы лежат в обычной папке телефона, которую вы выбрали (например, Documents/Реестр). Они видны в приложении «Файлы» и остаются, даже если удалить Реестр.", "Приложение работает только с этой папкой. В памяти приложения хранятся лишь настройки: какая папка выбрана и куда вы переносите чаще всего."], "permissions": [{"name": "Доступ к выбранной папке", "why": "показывать и переносить файлы только в той папке, которую вы сами выбрали; остальные файлы телефона приложению не видны"}, {"name": "Интернет", "why": "проверять и скачивать обновления с GitHub", "github": true}, {"name": "Установка приложений", "why": "поставить скачанное обновление через установщик Android, только после вашего подтверждения", "github": true}], "author": "coitodragon", "color": "#4B32C3"};</script>
+          <script>/* app-engine 1.0.2 */window.APP_CONFIG={"name": "Реестр", "lang": "ru", "tagline": "Ваши папки как доска: всё новое во «Входящих», перенос в один жест, ничего не теряется.", "data": ["Файлы лежат в обычной папке телефона, которую вы выбрали (например, Documents/Реестр). Они видны в приложении «Файлы» и остаются, даже если удалить Реестр.", "Если вы включите «Доступ ко всем файлам», Реестр показывает во «Входящих» файлы из папки Download (и её подпапок, например Download/Telegram) и переносит их в вашу папку. Другие папки телефона он не читает.", "В памяти приложения хранятся лишь настройки: какая папка выбрана и куда вы переносите чаще всего. Ничего не отправляется в интернет."], "permissions": [{"name": "Доступ к выбранной папке", "why": "показывать и переносить файлы в той папке, которую вы сами выбрали"}, {"name": "Доступ ко всем файлам (по желанию)", "why": "показывать новые файлы из «Загрузок» во «Входящих» и переносить их в вашу папку; включается только вами в настройках Android, можно выключить в любой момент"}, {"name": "Интернет", "why": "проверять и скачивать обновления с GitHub", "github": true}, {"name": "Установка приложений", "why": "поставить скачанное обновление через установщик Android, только после вашего подтверждения", "github": true}], "author": "coitodragon", "color": "#4B32C3"};</script>
           <script>
           /* app-engine web part: update bar, toast, "About" screen with principles and privacy policy.
              Needs window.APP_CONFIG (written by the generator from app.json). Public API: window.Engine */
@@ -463,6 +465,9 @@ jobs:
           #selBot button.pri{background:var(--acc);color:#fff}
           #selBot button:disabled{opacity:.4}
           .picking #selTop,.picking #selBot{display:flex}
+          .dlb{background:#fff;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;border:2px solid var(--acc)}
+          .dlb b{font-size:15px}.dlb span{font-size:13px;color:var(--mut)}
+          .dlb button{min-height:44px;border-radius:10px;border:0;background:var(--acc);color:#fff;font-weight:700;font-size:15px}
           .big{background:#fff;border-radius:18px;padding:22px;margin:6px 16px 0;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
           .big .badge{width:64px;height:76px;font-size:15px;border-radius:12px}
           .onb{flex:1;display:flex;flex-direction:column;justify-content:center;padding:24px;gap:16px}
@@ -480,7 +485,7 @@ jobs:
           <script>
           'use strict';
           var A = window.Android || null;
-          var S = {root: null, cols: [], loose: [], view: 'board', stack: [], folder: null, sheets: [], scan: null, q: ''};
+          var S = {root: null, cols: [], loose: [], dl: [], dlOn: false, view: 'board', stack: [], folder: null, sheets: [], scan: null, q: ''};
           var INBOX = 'входящие', ARCHIVE = 'архив';
           var $app = document.getElementById('app');
           var CHK = '<span class="chk" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span>';
@@ -539,6 +544,8 @@ jobs:
             if (!top) { S.root = null; renderOnboarding(); return false; }
             S.cols = sortDirs(top.filter(function (x) { return x.dir; })).map(function (d) { return {id: d.id, name: d.name, items: sortItems(list(d.id) || [])}; });
             S.loose = sortItems(top.filter(function (x) { return !x.dir; }));
+            S.dlOn = call('allFilesOn') === true;
+            S.dl = S.dlOn ? J(call('downloads'), []) : [];
             return true;
           }
           function reload() {
@@ -550,6 +557,7 @@ jobs:
             if (loadBoard()) renderBoard();
           }
           function labelOf(id) {
+            if (id === 'dl') return 'Загрузки';
             if (S.root && id === S.root.id) return S.root.name;
             for (var i = 0; i < S.cols.length; i++) if (S.cols[i].id === id) return S.cols[i].name;
             var p = S.stack.filter(function (x) { return x.id === id; })[0];
@@ -574,18 +582,30 @@ jobs:
           function cardHtml(f, parent) {
             var left = f.dir ? '<div class="fold">' + ic('folder') + '</div>' : badge(f.name);
             return '<button class="card pickable" data-a="item" data-dir="' + (f.dir ? 1 : 0) + '" data-id="' + esc(f.id) + '" data-p="' + esc(parent) + '">' + left +
-              '<div class="t"><div class="n">' + esc(f.name) + '</div><div class="m">' + (f.dir ? 'Папка' : esc(meta(f))) + '</div></div>' + CHK + '</button>';
+              '<div class="t"><div class="n">' + esc(f.name) + '</div><div class="m">' + (f.dir ? 'Папка' : esc(meta(f)) + (parent === 'dl' ? ' · <span style="color:var(--acc);font-weight:600">Загрузки' + (f.sub ? ' › ' + esc(f.sub) : '') + '</span>' : '')) + '</div></div>' + CHK + '</button>';
           }
           function colHtml(c, loose) {
             var isIn = !loose && c.name.toLowerCase() === INBOX, isAr = !loose && c.name.toLowerCase() === ARCHIVE;
-            var files = c.items.filter(function (x) { return !x.dir; }).length;
+            var dl = isIn ? S.dl : [], files = c.items.filter(function (x) { return !x.dir; }).length + dl.length;
+            var extra = '';
+            if (isIn && !S.dlOn) extra = '<div class="dlb"><b>Показывать здесь новые файлы из «Загрузок»</b><span>Android спросит «Доступ ко всем файлам». Реестр смотрит только «Загрузки» и вашу папку и ничего не отправляет.</span><button data-a="dlon">Включить</button></div>';
+            var body = c.items.map(function (f) { return cardHtml(f, c.id); }).join('');
+            if (isIn && dl.length) {
+              /* one list, newest first: files already in Входящие and files still in Download */
+              var mixed = c.items.filter(function (x) { return !x.dir; }).map(function (f) { return {f: f, p: c.id}; })
+                .concat(dl.slice(0, 80).map(function (f) { return {f: f, p: 'dl'}; }))
+                .sort(function (x, y) { return (y.f.mod || 0) - (x.f.mod || 0); });
+              body = c.items.filter(function (x) { return x.dir; }).map(function (f) { return cardHtml(f, c.id); }).join('') +
+                mixed.map(function (m) { return cardHtml(m.f, m.p); }).join('');
+              if (dl.length > 80) extra = '<div class="empty">и ещё ' + (dl.length - 80) + ' старых в «Загрузках» — найдите поиском</div>';
+            }
             return '<section class="col' + (isIn ? ' inbox' : '') + '" data-col="' + esc(c.id) + '" aria-label="' + esc(c.name) + '">' +
               '<div class="colh">' + ic(isIn ? 'inbox' : isAr ? 'archive' : 'folder') + '<div class="nm">' + esc(c.name) + '</div><div class="cnt">' + files + '</div>' +
               (loose ? '' : '<button class="ib" data-a="mkdir" data-id="' + esc(c.id) + '" aria-label="Новая папка в ' + esc(c.name) + '">' + ic('fplus') + '</button>' +
                 '<button class="ib" data-a="colmenu" data-id="' + esc(c.id) + '" aria-label="Действия с папкой ' + esc(c.name) + '">' + ic('more') + '</button>') + '</div>' +
-              (isIn ? '<div class="hint">Новое из «Загрузок» и «Поделиться». Зажмите файл и бросьте на колонку или папку. Зажали и отпустили — выбор нескольких.</div>' : '') +
+              (isIn ? '<div class="hint">' + (S.dlOn ? 'Новые файлы из «Загрузок» появляются здесь сами.' : 'Новое из «Поделиться» и «+ Добавить файл».') + ' Зажмите файл и бросьте на колонку или папку.</div>' : '') +
               (loose ? '<div class="hint">Файлы прямо в «' + esc(S.root.name) + '», без папки.</div>' : '') +
-              '<div class="cards">' + (c.items.length ? c.items.map(function (f) { return cardHtml(f, c.id); }).join('') : '<div class="empty">Пусто</div>') + '</div>' +
+              '<div class="cards">' + (isIn && !S.dlOn ? extra + body : body + extra) + (c.items.length || dl.length ? '' : '<div class="empty">Пусто</div>') + '</div>' +
               (loose ? '' : '<button class="add" data-a="add" data-id="' + esc(c.id) + '">+ Добавить файл</button>') + '</section>';
           }
           function renderBoard() {
@@ -594,7 +614,7 @@ jobs:
             var html = cols.map(function (c) { return colHtml(c); }).join('');
             if (S.loose.length) html += colHtml({id: S.root.id, name: 'Без папки', items: S.loose}, true);
             var n = cols.length + (S.loose.length ? 1 : 0);
-            var ib = inbox(), inN = ib ? ib.items.filter(function (x) { return !x.dir; }).length : 0;
+            var ib = inbox(), inN = (ib ? ib.items.filter(function (x) { return !x.dir; }).length : 0) + S.dl.length;
             var keep = document.querySelector('.board'), sx = keep ? keep.scrollLeft : 0;
             $app.innerHTML = '<div class="top"><h1>Реестр</h1><button class="ib" data-a="search" aria-label="Поиск">' + ic('search') + '</button>' +
               '<button class="ib" data-a="menu" aria-label="Меню">' + ic('menu') + '</button></div>' +
@@ -656,7 +676,10 @@ jobs:
             setTimeout(function () { q.focus(); }, 50);
             call('scan');
           }
-          window.onScan = function (items) { S.scan = items || []; showResults(); };
+          window.onScan = function (items) {
+            S.scan = (items || []).concat(S.dl.map(function (x) { var o = Object.assign({}, x); o.parent = 'dl'; o.path = ''; o.ext = 'Загрузки' + (x.sub ? ' › ' + x.sub : ''); return o; }));
+            showResults();
+          };
           function showResults() {
             var r = document.getElementById('res'); if (!r) return;
             if (!S.scan) return;
@@ -665,7 +688,7 @@ jobs:
             var hit = S.scan.filter(function (x) { return x.name.toLowerCase().indexOf(q) >= 0; }).slice(0, 80);
             r.innerHTML = hit.length ? hit.map(function (f) {
               return '<button class="card" data-a="hit" data-id="' + esc(f.id) + '" style="background:var(--bg)">' + (f.dir ? '<div class="fold">' + ic('folder') + '</div>' : badge(f.name)) +
-                '<div class="t"><div class="n">' + esc(f.name) + '</div><div class="path">' + esc(S.root.name + (f.path ? ' › ' + f.path : '')) + '</div></div></button>';
+                '<div class="t"><div class="n">' + esc(f.name) + '</div><div class="path">' + esc(f.ext || (S.root.name + (f.path ? ' › ' + f.path : ''))) + '</div></div></button>';
             }).join('') : '<div class="empty">Ничего не нашлось</div>';
           }
           function pathTo(id) {
@@ -683,7 +706,7 @@ jobs:
 
           /* ---------- item sheet + move picker ---------- */
           function findItem(id, parent) {
-            var pools = [S.loose].concat(S.cols.map(function (c) { return c.items; }));
+            var pools = [S.loose, S.dl].concat(S.cols.map(function (c) { return c.items; }));
             if (S.folder) pools.push(S.folder.items);
             for (var i = 0; i < pools.length; i++) for (var k = 0; k < pools[i].length; k++) if (pools[i][k].id === id) return pools[i][k];
             return null;
@@ -737,6 +760,8 @@ jobs:
             closeAll();
             doMove(c.f, c.parent, id, label);
           }
+          /* Where "undo" sends an item back: a Download file returns to its own folder (e.g. Download/Telegram). */
+          function backTo(f, from) { return from === 'dl' && f.id.indexOf('f:') === 0 ? 'dl:' + f.id.slice(2, f.id.lastIndexOf('/')) : from; }
           function doMove(f, from, to, label) {
             if (from === to) return;
             var nid = call('move', f.id, from, to, f.name, f.mime || (f.dir ? 'vnd.android.document/directory' : ''));
@@ -745,7 +770,7 @@ jobs:
             S.scan = null;
             reload();
             undoToast('Перенесено в «' + label + '»', function () {
-              var back = call('move', nid, to, from, f.name, f.mime || '');
+              var back = call('move', nid, to, backTo(f, from), f.name, f.mime || '');
               if (back) { S.scan = null; reload(); toast('Перенос отменён'); } else toast('Не удалось отменить');
             });
           }
@@ -821,15 +846,21 @@ jobs:
           }
 
           /* ---------- sort inbox ---------- */
+          function sortQueue() {
+            var ib = inbox(), q = [];
+            if (ib) ib.items.forEach(function (x) { if (!x.dir) q.push({f: x, from: ib.id}); });
+            S.dl.forEach(function (x) { q.push({f: x, from: 'dl'}); });
+            q.sort(function (a, b) { return (b.f.mod || 0) - (a.f.mod || 0); });
+            return q;
+          }
           function sortMode() {
-            var ib = inbox(); if (!ib) return;
-            var files = ib.items.filter(function (x) { return !x.dir; });
-            if (!files.length) { closeAll(); toast('Входящие разобраны ✓'); return; }
-            var f = files[0], dests = S.cols.filter(function (c) { return c.id !== ib.id; });
-            var rec = recent().filter(function (r) { return r.id !== ib.id && !dests.some(function (d) { return d.id === r.id; }); }).slice(0, 3);
-            S.sortF = f; S.sortFrom = ib.id;
-            var h = '<div style="display:flex;align-items:center;gap:10px"><h2 style="flex:1">Разобрать входящие</h2><span class="sub">Осталось ' + files.length + '</span></div>' +
-              '<div class="big" style="margin:12px 0 0;background:var(--bg)">' + badge(f.name) + '<div style="font-size:17px;font-weight:700;word-break:break-word">' + esc(f.name) + '</div><div class="sub">' + esc(meta(f)) + '</div>' +
+            var q = S.sortQ || (S.sortQ = sortQueue());
+            if (!q.length) { closeAll(); S.sortQ = null; toast('Входящие разобраны ✓'); return; }
+            var head = q[0], f = head.f, dests = S.cols.filter(function (c) { return c.id !== head.from; });
+            var rec = recent().filter(function (r) { return r.id !== head.from && !dests.some(function (d) { return d.id === r.id; }); }).slice(0, 3);
+            S.sortF = f; S.sortFrom = head.from;
+            var h = '<div style="display:flex;align-items:center;gap:10px"><h2 style="flex:1">Разобрать входящие</h2><span class="sub">Осталось ' + q.length + '</span></div>' +
+              '<div class="big" style="margin:12px 0 0;background:var(--bg)">' + badge(f.name) + '<div style="font-size:17px;font-weight:700;word-break:break-word">' + esc(f.name) + '</div><div class="sub">' + esc(meta(f)) + (head.from === 'dl' ? ' · из «Загрузок»' + (f.sub ? ' › ' + esc(f.sub) : '') : '') + '</div>' +
               '<button class="chip" data-a="sopen" style="background:#fff">Посмотреть</button></div>' +
               '<div class="lbl">КУДА ПОЛОЖИТЬ</div><div class="grid">' +
               rec.map(function (r) { return '<button class="tile" data-a="sto" data-id="' + esc(r.id) + '" data-l="' + esc(r.label) + '" style="background:var(--acc2);min-height:64px"><span class="n">' + esc(r.label) + '</span><span class="m">часто</span></button>'; }).join('') +
@@ -837,12 +868,13 @@ jobs:
               '<button class="tile new" data-a="smore" style="min-height:64px">Другая папка…</button></div>' +
               '<div class="bar" style="padding:14px 0 0"><button class="btn" data-a="sskip" style="background:var(--bg)">Пропустить</button><button class="btn" data-a="x" style="background:var(--bg)">Готово</button></div>';
             if (S.sheets.length && S.sortOpen) S.sheets[S.sheets.length - 1].el.querySelector('.sheet').innerHTML = '<div class="grab"></div>' + h;
-            else { S.sortOpen = true; sheet(h, {full: true, onClose: function () { S.sortOpen = false; }}); }
+            else { S.sortOpen = true; sheet(h, {full: true, onClose: function () { S.sortOpen = false; S.sortQ = null; }}); }
           }
           function sortTo(id, label) {
             var f = S.sortF, nid = call('move', f.id, S.sortFrom, id, f.name, f.mime || '');
             if (!nid) { toast('Не удалось перенести'); return; }
             addRecent(id, label); S.scan = null;
+            if (S.sortQ) S.sortQ.shift();
             loadBoard(); renderBoard(); sortMode();
           }
 
@@ -903,7 +935,7 @@ jobs:
             var on = S.sel, els = pickEls(), live = {};
             if (on) { els.forEach(function (e) { live[e.getAttribute('data-id')] = 1; }); Object.keys(on.ids).forEach(function (k) { if (!live[k]) delete on.ids[k]; }); }
             document.querySelectorAll('.pickable').forEach(function (e) { e.classList.toggle('on', !!(on && e.getAttribute('data-p') === on.parent && on.ids[e.getAttribute('data-id')])); });
-            document.querySelectorAll('.col').forEach(function (c) { c.classList.toggle('off', !!(on && c.getAttribute('data-col') !== on.parent)); });
+            document.querySelectorAll('.col').forEach(function (c) { c.classList.toggle('off', !!(on && c.getAttribute('data-col') !== on.parent && !(on.parent === 'dl' && c.classList.contains('inbox')))); });
             if (!on) return;
             var n = Object.keys(on.ids).length, its = selItems();
             document.getElementById('selN').textContent = 'Выбрано: ' + n;
@@ -925,7 +957,7 @@ jobs:
             var what = done.length === 1 ? '«' + done[0].f.name + '»' : done.length + ' ' + plural(done.length, 'объект', 'объекта', 'объектов');
             undoToast((verb || 'Перенесено') + ': ' + what + (verb ? '' : ' → «' + label + '»') + (bad ? '. Не удалось: ' + bad : ''), function () {
               var back = 0;
-              done.forEach(function (d) { if (call('move', d.nid, to, from, d.f.name, d.f.mime || (d.f.dir ? DIRMIME : ''))) back++; });
+              done.forEach(function (d) { if (call('move', d.nid, to, backTo(d.f, from), d.f.name, d.f.mime || (d.f.dir ? DIRMIME : ''))) back++; });
               S.scan = null; reload();
               toast(back === done.length ? 'Отменено' : 'Вернул ' + back + ' из ' + done.length);
             });
@@ -1075,13 +1107,10 @@ jobs:
                 break;
               }
               case 'seldel': trash(selItems(), S.sel.parent); break;
-              case 'sort': sortMode(); break;
+              case 'sort': S.sortQ = null; sortMode(); break;
+              case 'dlon': S.askedDl = true; call('askAllFiles'); break;
               case 'sto': sortTo(id, el.getAttribute('data-l')); break;
-              case 'sskip': {
-                var ib = inbox(); if (!ib) return;
-                ib.items = ib.items.filter(function (x) { return x !== S.sortF; }).concat([S.sortF]);
-                sortMode(); break;
-              }
+              case 'sskip': if (S.sortQ && S.sortQ.length) S.sortQ.push(S.sortQ.shift()); sortMode(); break;
               case 'sopen': call('open', S.sortF.id, S.sortF.mime || ''); break;
               case 'smore':
                 S.cur = {f: S.sortF, parent: S.sortFrom, level: [{id: S.root.id, name: S.root.name}], choose: sortTo};
@@ -1113,7 +1142,11 @@ jobs:
             if (selEnd()) return true;
             return goBack();
           };
-          window.onResumeApp = function () { if (S.root && !S.sheets.length && !drag) { S.scan = null; reload(); } };
+          window.onResumeApp = function () {
+            if (!S.root || S.sheets.length || drag) return;
+            S.scan = null; reload();
+            if (S.askedDl) { S.askedDl = false; toast(S.dlOn ? 'Готово: новые файлы из «Загрузок» теперь во «Входящих»' : 'Доступ не включён — «Загрузки» не видны'); }
+          };
 
           /* ---------- tap + long-press drag ---------- */
           var press = null, drag = null, suppress = false;
@@ -1501,25 +1534,37 @@ jobs:
           cat > app/src/main/java/com/coito/reestr/MainActivity.java <<'EOF_APP_SRC_MAIN_JAVA_COM_COITO_REESTR_MAINACTIVITY_JAVA'
           package com.coito.reestr;
 
+          import android.Manifest;
           import android.content.ClipData;
+          import android.content.ContentUris;
           import android.content.ContentResolver;
           import android.content.Intent;
           import android.content.SharedPreferences;
+          import android.content.pm.PackageManager;
           import android.database.Cursor;
+          import android.media.MediaScannerConnection;
           import android.net.Uri;
           import android.os.Build;
           import android.os.Bundle;
+          import android.os.Environment;
           import android.provider.DocumentsContract;
           import android.provider.DocumentsContract.Document;
+          import android.provider.MediaStore;
           import android.provider.OpenableColumns;
+          import android.provider.Settings;
           import android.webkit.JavascriptInterface;
 
           import org.json.JSONArray;
           import org.json.JSONObject;
 
+          import java.io.File;
+          import java.io.FileInputStream;
+          import java.io.FileOutputStream;
           import java.io.InputStream;
           import java.io.OutputStream;
+          import java.net.URLConnection;
           import java.util.ArrayList;
+          import java.util.Arrays;
           import java.util.HashSet;
           import java.util.List;
           import java.util.Set;
@@ -1532,7 +1577,9 @@ jobs:
            * The page is assets/index.html; this class is the bridge to the files.
            */
           public class MainActivity extends EngineActivity {
-              private static final int REQ_TREE = 1, REQ_ADD = 2;
+              private static final int REQ_TREE = 1, REQ_ADD = 2, REQ_STORAGE = 3;
+              /** Pseudo folder id for the phone's Download folder; its files have ids "f:<absolute path>". */
+              private static final String DL = "dl";
               private static final int FLAG_FROM_HISTORY = 0x00100000;
               private static final String[] COLS = {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
                       Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED};
@@ -1746,6 +1793,174 @@ jobs:
                   });
               }
 
+              /* ---------- the phone's Download folder (needs "all files access", switched on by the user) ---------- */
+              private boolean allFiles() {
+                  if (Build.VERSION.SDK_INT >= 30) return Environment.isExternalStorageManager();
+                  return checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+              }
+
+              private static File dlDir() { return Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS); }
+
+              /** "dl" = Download, "dl:<path>" = a folder inside Download (to put a file back where it came from). */
+              private static boolean isDl(String id) { return DL.equals(id) || (id != null && id.startsWith("dl:")); }
+
+              private static File dlTarget(String id) {
+                  File d = dlDir();
+                  if (d == null || DL.equals(id)) return d;
+                  try {
+                      File t = new File(id.substring(3)).getCanonicalFile();
+                      String root = d.getCanonicalPath();
+                      return t.getPath().equals(root) || t.getPath().startsWith(root + "/") ? t : null;
+                  } catch (Exception e) {
+                      return null;
+                  }
+              }
+
+              private static boolean isF(String id) { return id != null && id.startsWith("f:"); }
+
+              private static File fileOf(String id) { return new File(id.substring(2)); }
+
+              /** "primary:Documents/X" → /storage/emulated/0/Documents/X (main storage only). */
+              private static File pathOfDoc(String docId) {
+                  if (docId == null) return null;
+                  int k = docId.indexOf(':');
+                  if (k < 0 || !"primary".equals(docId.substring(0, k))) return null;
+                  File base = Environment.getExternalStorageDirectory();
+                  return base == null ? null : new File(base, docId.substring(k + 1));
+              }
+
+              private static String docOfPath(File f) {
+                  File base = Environment.getExternalStorageDirectory();
+                  if (base == null) return null;
+                  String b = base.getAbsolutePath(), p = f.getAbsolutePath();
+                  return p.startsWith(b + "/") ? "primary:" + p.substring(b.length() + 1) : null;
+              }
+
+              private static boolean skipName(String n) {
+                  String l = n.toLowerCase();
+                  return n.startsWith(".") || l.endsWith(".crdownload") || l.endsWith(".part") || l.endsWith(".tmp") || l.endsWith(".download");
+              }
+
+              private static String mimeOf(String name) {
+                  String m = null;
+                  try { m = URLConnection.guessContentTypeFromName(name); } catch (Exception ignored) { }
+                  if (m == null) {
+                      String l = name.toLowerCase();
+                      if (l.endsWith(".docx")) m = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+                      else if (l.endsWith(".xlsx")) m = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+                      else if (l.endsWith(".pptx")) m = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+                      else if (l.endsWith(".apk")) m = "application/vnd.android.package-archive";
+                      else if (l.endsWith(".heic")) m = "image/heic";
+                      else if (l.endsWith(".webp")) m = "image/webp";
+                      else if (l.endsWith(".mp4")) m = "video/mp4";
+                      else if (l.endsWith(".m4a")) m = "audio/mp4";
+                      else if (l.endsWith(".ogg") || l.endsWith(".opus")) m = "audio/ogg";
+                  }
+                  return m == null ? "application/octet-stream" : m;
+              }
+
+              private void addFiles(File dir, String sub, JSONArray out) throws Exception {
+                  File[] fs = dir.listFiles();
+                  if (fs == null) return;
+                  for (File f : fs) {
+                      if (!f.isFile() || skipName(f.getName())) continue;
+                      JSONObject o = new JSONObject();
+                      o.put("id", "f:" + f.getAbsolutePath());
+                      o.put("name", f.getName());
+                      o.put("dir", false);
+                      o.put("mime", mimeOf(f.getName()));
+                      o.put("size", f.length());
+                      o.put("mod", f.lastModified());
+                      o.put("sub", sub);
+                      out.put(o);
+                  }
+              }
+
+              /** Files in Download and its first-level subfolders (Download/Telegram...), newest first, at most 300. */
+              private String downloadsJson() {
+                  JSONArray all = new JSONArray();
+                  try {
+                      File d = dlDir();
+                      if (d == null || !allFiles()) return "[]";
+                      addFiles(d, "", all);
+                      File[] subs = d.listFiles();
+                      if (subs != null) for (File x : subs) if (x.isDirectory() && !x.getName().startsWith(".")) addFiles(x, x.getName(), all);
+                      List<JSONObject> l = new ArrayList<>();
+                      for (int k = 0; k < all.length(); k++) l.add(all.getJSONObject(k));
+                      l.sort((a, b) -> Long.compare(b.optLong("mod"), a.optLong("mod")));
+                      JSONArray out = new JSONArray();
+                      for (int k = 0; k < l.size() && k < 300; k++) out.put(l.get(k));
+                      return out.toString();
+                  } catch (Exception e) {
+                      return "[]";
+                  }
+              }
+
+              private Set<String> namesIn(File dir) {
+                  Set<String> s = new HashSet<>();
+                  String[] n = dir.list();
+                  if (n != null) for (String x : n) s.add(x.toLowerCase());
+                  return s;
+              }
+
+              private void rescan(File... files) {
+                  List<String> p = new ArrayList<>();
+                  for (File f : files) if (f != null) p.add(f.getAbsolutePath());
+                  try { MediaScannerConnection.scanFile(this, p.toArray(new String[0]), null, null); } catch (Exception ignored) { }
+              }
+
+              /** Moves between the Download folder and the user's folder. Returns the new id or "". */
+              private String moveFile(String id, String to, String name, String mime) {
+                  boolean toDl = isDl(to);
+                  File src = isF(id) ? fileOf(id) : pathOfDoc(id);
+                  File dstDir = toDl ? dlTarget(to) : pathOfDoc(to);
+                  if (toDl && dstDir == null) return "";
+                  // 1. same storage: a plain rename, instant, keeps the date
+                  if (allFiles() && src != null && dstDir != null && src.isFile() && dstDir.isDirectory()) {
+                      File dst = new File(dstDir, unique(clean(src.getName()), namesIn(dstDir)));
+                      if (src.renameTo(dst)) {
+                          rescan(src, dst);
+                          String nid = toDl ? "f:" + dst.getAbsolutePath() : docOfPath(dst);
+                          if (nid != null) return nid;
+                      }
+                  }
+                  // 2. otherwise copy, then delete the original
+                  try {
+                      if (isF(id) && !toDl) {
+                          File f = fileOf(id);
+                          String nid = copyInto(Uri.fromFile(f), mime, to, name, namesIn(to));
+                          if (nid == null) return "";
+                          if (f.delete()) rescan(f);
+                          return nid;
+                      }
+                      if (!isF(id) && toDl && dstDir != null) {
+                          File dst = new File(dstDir, unique(clean(name), namesIn(dstDir)));
+                          try (InputStream in = getContentResolver().openInputStream(doc(id)); OutputStream out = new FileOutputStream(dst)) {
+                              if (in == null) return "";
+                              byte[] b = new byte[65536];
+                              int k;
+                              while ((k = in.read(b)) > 0) out.write(b, 0, k);
+                          }
+                          DocumentsContract.deleteDocument(getContentResolver(), doc(id));
+                          rescan(dst);
+                          return "f:" + dst.getAbsolutePath();
+                      }
+                  } catch (Exception ignored) { }
+                  return "";
+              }
+
+              /** A content:// address other apps can open: the user's folder via the tree, Download files via MediaStore. */
+              private Uri uriOf(String id) {
+                  if (!isF(id)) return doc(id);
+                  File f = fileOf(id);
+                  Uri base = MediaStore.Files.getContentUri("external");
+                  try (Cursor c = getContentResolver().query(base, new String[]{"_id"}, "_data=?", new String[]{f.getAbsolutePath()}, null)) {
+                      if (c != null && c.moveToFirst()) return ContentUris.withAppendedId(base, c.getLong(0));
+                  } catch (Exception ignored) { }
+                  rescan(f);
+                  return null;
+              }
+
               /* ---------- bridge ---------- */
               class Bridge extends EngineBridge {
                   /** {"id","name"} of the chosen folder, or "" if none / access lost. */
@@ -1775,6 +1990,28 @@ jobs:
                       startPicker(i, REQ_TREE);
                   }
 
+                  @JavascriptInterface
+                  public boolean allFilesOn() { return allFiles(); }
+
+                  /** Opens Android's "all files access" switch for this app (or the old storage permission on Android 10). */
+                  @JavascriptInterface
+                  public void askAllFiles() {
+                      runOnUiThread(() -> {
+                          if (Build.VERSION.SDK_INT >= 30) {
+                              try {
+                                  startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())));
+                              } catch (Exception e) {
+                                  try { startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)); } catch (Exception e2) { toast("Откройте Настройки → Приложения → Реестр → Доступ ко всем файлам"); }
+                              }
+                          } else {
+                              requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_STORAGE);
+                          }
+                      });
+                  }
+
+                  @JavascriptInterface
+                  public String downloads() { return downloadsJson(); }
+
                   /** Children of a folder as JSON, or "null" on error. */
                   @JavascriptInterface
                   public String list(String id) {
@@ -1794,6 +2031,12 @@ jobs:
 
                   @JavascriptInterface
                   public String rename(String id, String name) {
+                      if (isF(id)) {
+                          File f = fileOf(id), d = new File(f.getParentFile(), clean(name));
+                          if (d.exists() || !f.renameTo(d)) return "";
+                          rescan(f, d);
+                          return "f:" + d.getAbsolutePath();
+                      }
                       try {
                           Uri u = DocumentsContract.renameDocument(getContentResolver(), doc(id), clean(name));
                           return u == null ? id : DocumentsContract.getDocumentId(u);
@@ -1804,12 +2047,14 @@ jobs:
 
                   @JavascriptInterface
                   public boolean remove(String id) {
+                      if (isF(id)) { File f = fileOf(id); boolean ok = f.delete(); if (ok) rescan(f); return ok; }
                       try { return DocumentsContract.deleteDocument(getContentResolver(), doc(id)); } catch (Exception e) { return false; }
                   }
 
                   /** Moves a file or folder. Returns its new id, or "" on failure. */
                   @JavascriptInterface
                   public String move(String id, String from, String to, String name, String mime) {
+                      if (isF(id) || isDl(to)) return moveFile(id, to, name, mime);
                       ContentResolver r = getContentResolver();
                       try {
                           Uri u = DocumentsContract.moveDocument(r, doc(id), doc(from), doc(to));
@@ -1825,8 +2070,10 @@ jobs:
 
                   @JavascriptInterface
                   public void open(String id, String mime) {
+                      Uri u = uriOf(id);
+                      if (u == null) { toast("Файл ещё индексируется, попробуйте через пару секунд"); return; }
                       Intent i = new Intent(Intent.ACTION_VIEW);
-                      i.setDataAndType(doc(id), mime == null || mime.isEmpty() ? "*/*" : mime);
+                      i.setDataAndType(u, mime == null || mime.isEmpty() ? "*/*" : mime);
                       i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                       runOnUiThread(() -> {
                           try { startActivity(Intent.createChooser(i, "Открыть с помощью")); } catch (Exception e) { toast("Нет приложения для этого файла"); }
@@ -1835,9 +2082,11 @@ jobs:
 
                   @JavascriptInterface
                   public void share(String id, String mime) {
+                      Uri u = uriOf(id);
+                      if (u == null) { toast("Файл ещё индексируется, попробуйте через пару секунд"); return; }
                       Intent i = new Intent(Intent.ACTION_SEND);
                       i.setType(mime == null || mime.isEmpty() ? "*/*" : mime);
-                      i.putExtra(Intent.EXTRA_STREAM, doc(id));
+                      i.putExtra(Intent.EXTRA_STREAM, u);
                       i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                       runOnUiThread(() -> {
                           try { startActivity(Intent.createChooser(i, "Отправить")); } catch (Exception e) { toast("Не удалось отправить"); }
@@ -1854,12 +2103,15 @@ jobs:
                           String type = null;
                           for (int k = 0; k < a.length(); k++) {
                               JSONObject o = a.getJSONObject(k);
-                              uris.add(doc(o.getString("id")));
+                              Uri u = uriOf(o.getString("id"));
+                              if (u == null) continue;
+                              uris.add(u);
                               String m = o.optString("mime", "");
                               if (m.isEmpty()) m = "*/*";
                               if (type == null) type = m;
                               else if (!type.equals(m)) type = type.split("/")[0].equals(m.split("/")[0]) ? type.split("/")[0] + "/*" : "*/*";
                           }
+                          if (uris.isEmpty()) { toast("Файлы ещё индексируются, попробуйте через пару секунд"); return; }
                           Intent i = new Intent(Intent.ACTION_SEND_MULTIPLE);
                           i.setType(type);
                           i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
@@ -1956,6 +2208,11 @@ jobs:
                           call("window.onScan&&onScan(" + out + ")");
                       });
                   }
+              }
+
+              @Override
+              public void onRequestPermissionsResult(int req, String[] p, int[] g) {
+                  if (req == REQ_STORAGE) call("window.onResumeApp&&onResumeApp()");
               }
 
               /* ---------- picker results ---------- */
